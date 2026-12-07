@@ -1,0 +1,67 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import raycore
+
+uint32 rd(view<Vector<uint8>> packet,int32 i) {
+    int32 k=i*4;
+    return cast<uint32>(packet[k])+cast<uint32>(packet[k+1])*256+cast<uint32>(packet[k+2])*65536+cast<uint32>(packet[k+3])*16777216;
+}
+void send(view<Vector<uint8>> out,uint32 n) {
+    out.push(cast<uint8>(n));out.push(cast<uint8>(n/256));out.push(cast<uint8>(n/65536));out.push(cast<uint8>(n/16777216));
+}
+void boxWords(view<Vector<uint8>> out,view<RayBox> b) {
+    send(out,cast<uint32>(b.x));send(out,cast<uint32>(b.y));
+    send(out,cast<uint32>(b.width));send(out,cast<uint32>(b.height));
+}
+void flag(view<Vector<uint8>> out,bool v){if(v){send(out,1);}else{send(out,0);}}
+int32 main() {
+    FileStream input=new FileStream("/dev/stdin","rb"); FileStream output=new FileStream("/dev/stdout","wb");
+    Vector<uint8> b=new Vector<uint8>(); Vector<uint8> out=new Vector<uint8>();
+    RayBitmapFont font=new RayBitmapFont();
+    RayCanvas canvas=new RayCanvas(32,24,0);
+    int32 slot=0;while(slot<64){b.push(0);slot=slot+1;}
+    while(true){
+        int32 n=input.read(b,0,64);
+        if(n==0){break;} if(n!=64){return 2;}
+        int32 op=cast<int32>(rd(b,0));
+        int32 a=cast<int32>(rd(b,1));int32 c=cast<int32>(rd(b,2));int32 d=cast<int32>(rd(b,3));int32 e=cast<int32>(rd(b,4));
+        if(op==0){send(out,rayBlend(rd(b,1),rd(b,2),rd(b,3)));send(out,rayRgba(b[4],b[5],b[6],b[7]));}
+        if(op==1){
+            RayBox r=new RayBox(a,c,d,e); RayBox s=new RayBox(cast<int32>(rd(b,5)),cast<int32>(rd(b,6)),cast<int32>(rd(b,7)),cast<int32>(rd(b,8)));
+            int32 x=cast<int32>(rd(b,9)); int32 y=cast<int32>(rd(b,10));
+            RayBox overlap=rayIntersection(r,s);boxWords(out,overlap);flag(out,rayContains(r,x,y));flag(out,rayCircleContains(a,c,d,x,y));
+        }
+        if(op==2){
+            RayBox r=new RayBox(a,c,d,e); int32 border=cast<int32>(rd(b,5));int32 pad=cast<int32>(rd(b,6));
+            int32 flags=cast<int32>(rd(b,7));int32 x=cast<int32>(rd(b,8));int32 y=cast<int32>(rd(b,9));
+            RayBox t=rayTextBounds(r,border,pad,flags%2==1);boxWords(out,t);
+            RayButtonResult result=rayButtonState(r,x,y,flags/2%2==1,flags/4%2==1,cast<int32>(rd(b,10)),flags/8%2==1,flags/16%2==1);
+            send(out,cast<uint32>(result.state));flag(out,result.activated);
+            RayListWindow w=new RayListWindow(r,cast<int32>(rd(b,11)),cast<int32>(rd(b,12)),cast<int32>(rd(b,13)),pad,border,cast<int32>(rd(b,14)));
+            send(out,cast<uint32>(w.first));send(out,cast<uint32>(w.hit(x,y)));
+        }
+        if(op==3){
+            Vector<uint8> glyphs=new Vector<uint8>();int32 i=0;
+            while(i<a){glyphs.push(b[12+i]);i=i+1;}
+            string text=string_from_bytes(glyphs);
+            RayGlyph g=new RayGlyph(text,cast<int64>(c)); RayIconPrefix icon=new RayIconPrefix(text);
+            send(out,cast<uint32>(g.codepoint));send(out,cast<uint32>(g.bytes));send(out,cast<uint32>(icon.icon));send(out,cast<uint32>(icon.bytes));
+        }
+        if(op==5){
+            send(out,cast<uint32>(font.advance(a)));int32 row=0;
+            while(row<10){send(out,cast<uint32>(font.mask(a,row)));row=row+1;}
+        }
+        if(op==6){
+            Vector<uint8> message=new Vector<uint8>();int32 i=0;
+            while(i<cast<int32>(rd(b,7))){message.push(b[36+i]);i=i+1;}
+            font.draw(canvas,string_from_bytes(message),a,c,d,e,cast<int32>(rd(b,5)),rd(b,6));
+        }
+        if(op==4){
+            if(rd(b,5)==0){canvas.line(a,c,d,e,rd(b,6));}
+            else{RayBox rect=new RayBox(a,c,d,e);canvas.fill(rect,rd(b,6));}
+        }
+    }
+    int32 y=0;
+    while(y<24){int32 x=0;while(x<32){send(out,canvas.pixel(x,y));x=x+1;}y=y+1;}
+    if(output.write(out,0,out.size())!=out.size()){return 3;}output.flush();return 0;
+}

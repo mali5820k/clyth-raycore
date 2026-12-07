@@ -1,0 +1,30 @@
+{
+  "compiler": "1.0.0",
+  "credits": [
+    "Muhammad H. Ali (mali5820k)"
+  ],
+  "dependencies": [],
+  "license": "MIT",
+  "name": "raycore",
+  "repository": "https://github.com/mali5820k/clyth-raycore",
+  "resources": [
+    "README.md",
+    "PROVENANCE.md",
+    "licenses/raylib-LICENSE",
+    "licenses/raygui-LICENSE",
+    "examples/specimen.clyth",
+    "tests/driver.clyth",
+    "tests/qualify.py",
+    "tests/glyph-data.py",
+    "tests/oracle-main.c",
+    "tests/oracle-prefix.c",
+    "tests/check.py",
+    "ExternalLicenses.json",
+    "ExternalLicenses.md",
+    "UPSTREAM_PROVENANCE.md",
+    "scripts/render-licenses.py",
+    "third-party-notices/raygui/1-raygui-LICENSE",
+    "third-party-notices/raylib/1-LICENSE"
+  ],
+  "version": "0.1.0"
+}
